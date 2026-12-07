@@ -302,80 +302,194 @@ def dashboard():
                            active="panel")
 
 
+
 def compute_stats():
-    events = Event.query.order_by(Event.created_at).all()
-    responses = Response_.query.all()
+    # Solo las tres estrategias utilizadas en el proyecto.
+    # Urgencia permanece en la base de datos, pero no participa
+    # en las estadísticas.
+    active_slugs = [
+        slug for slug in VARIANTS
+        if slug != "urgencia"
+    ]
+
+    # Consultar únicamente registros de las estrategias activas.
+    events = (
+        Event.query
+        .filter(Event.variant.in_(active_slugs))
+        .order_by(Event.created_at)
+        .all()
+    )
+
+    responses = (
+        Response_.query
+        .filter(Response_.variant.in_(active_slugs))
+        .all()
+    )
+
     now_local = datetime.utcnow() + HN_OFFSET
 
-    per = {s: {"scan": 0, "read": 0, "response": 0} for s in VARIANTS}
+    # Contadores por estrategia
+    per = {
+        s: {"scan": 0, "read": 0, "response": 0}
+        for s in active_slugs
+    }
+
     for e in events:
         per[e.variant][e.event_type] += 1
 
     variants = []
-    for slug, v in VARIANTS.items():
+
+    for slug in active_slugs:
+        v = VARIANTS[slug]
         c = per[slug]
+
         variants.append({
-            "slug": slug, "nombre": v["nombre"], "color": v["color"], **c,
-            "read_rate": round(100 * c["read"] / c["scan"], 1) if c["scan"] else 0,
-            "resp_rate": round(100 * c["response"] / c["scan"], 1) if c["scan"] else 0,
+            "slug": slug,
+            "nombre": v["nombre"],
+            "color": v["color"],
+            **c,
+            "read_rate": round(
+                100 * c["read"] / c["scan"], 1
+            ) if c["scan"] else 0,
+            "resp_rate": round(
+                100 * c["response"] / c["scan"], 1
+            ) if c["scan"] else 0,
         })
 
-    tot = {k: sum(v[k] for v in variants) for k in ("scan", "read", "response")}
+    # Totales únicamente de las tres estrategias
+    tot = {
+        k: sum(v[k] for v in variants)
+        for k in ("scan", "read", "response")
+    }
 
-    # Línea de tiempo: últimas 24 h por hora y últimos 14 días por día (hora de Honduras)
-    h0 = now_local.replace(minute=0, second=0, microsecond=0) - timedelta(hours=23)
+    # Línea de tiempo: últimas 24 horas y últimos 14 días
+    h0 = (
+        now_local.replace(minute=0, second=0, microsecond=0)
+        - timedelta(hours=23)
+    )
+
     hours = [h0 + timedelta(hours=i) for i in range(24)]
-    d0 = now_local.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=13)
+
+    d0 = (
+        now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+        - timedelta(days=13)
+    )
+
     days = [d0 + timedelta(days=i) for i in range(14)]
-    th = {s: [0] * 24 for s in VARIANTS}
-    td = {s: [0] * 14 for s in VARIANTS}
+
+    th = {s: [0] * 24 for s in active_slugs}
+    td = {s: [0] * 14 for s in active_slugs}
+
     for e in events:
         if e.event_type != "scan":
             continue
+
         loc = to_local(e.created_at)
-        hi = int((loc.replace(minute=0, second=0, microsecond=0) - h0).total_seconds() // 3600)
+
+        hi = int((
+            loc.replace(minute=0, second=0, microsecond=0) - h0
+        ).total_seconds() // 3600)
+
         if 0 <= hi < 24:
             th[e.variant][hi] += 1
-        di = (loc.replace(hour=0, minute=0, second=0, microsecond=0) - d0).days
+
+        di = (
+            loc.replace(hour=0, minute=0, second=0, microsecond=0)
+            - d0
+        ).days
+
         if 0 <= di < 14:
             td[e.variant][di] += 1
 
+    # Respuestas de formularios por estrategia activa
     questions = []
+
     for q in QUESTIONS:
-        por = {s: {k: 0 for k in q["opciones"]} for s in VARIANTS}
+        por = {
+            s: {k: 0 for k in q["opciones"]}
+            for s in active_slugs
+        }
+
         for r in responses:
             por[r.variant][getattr(r, q["id"])] += 1
-        total = {k: sum(por[s][k] for s in VARIANTS) for k in q["opciones"]}
+
+        total = {
+            k: sum(por[s][k] for s in active_slugs)
+            for k in q["opciones"]
+        }
+
         questions.append({
-            "id": q["id"], "texto": q["texto"], "corto": q["corto"],
-            "opciones": [{"key": k, "label": lbl} for k, lbl in q["opciones"].items()],
-            "por_variante": por, "total": total,
+            "id": q["id"],
+            "texto": q["texto"],
+            "corto": q["corto"],
+            "opciones": [
+                {"key": k, "label": lbl}
+                for k, lbl in q["opciones"].items()
+            ],
+            "por_variante": por,
+            "total": total,
         })
 
+    # Historial: solo las tres estrategias
     recent = [{
-        "variant": e.variant, "nombre": VARIANTS[e.variant]["nombre"],
-        "type": e.event_type, "tipo": EVENT_TYPES[e.event_type],
-        "fecha": fmt_local(e.created_at), "visit": e.visit_id[:6].upper(),
-    } for e in sorted(events, key=lambda x: x.created_at, reverse=True)[:30]]
+        "variant": e.variant,
+        "nombre": VARIANTS[e.variant]["nombre"],
+        "type": e.event_type,
+        "tipo": EVENT_TYPES[e.event_type],
+        "fecha": fmt_local(e.created_at),
+        "visit": e.visit_id[:6].upper(),
+    } for e in sorted(
+        events,
+        key=lambda x: x.created_at,
+        reverse=True
+    )[:30]]
 
     verified = sum(1 for r in responses if r.q2 == "ambas")
     changed = sum(1 for r in responses if r.q4 == "si")
     n_resp = len(responses)
 
     return {
-        "variants": variants, "totals": tot,
-        "read_rate": round(100 * tot["read"] / tot["scan"], 1) if tot["scan"] else 0,
-        "resp_rate": round(100 * tot["response"] / tot["scan"], 1) if tot["scan"] else 0,
-        "verified_pct": round(100 * verified / n_resp, 1) if n_resp else 0,
-        "changed_pct": round(100 * changed / n_resp, 1) if n_resp else 0,
+        "variants": variants,
+        "totals": tot,
+
+        "read_rate": round(
+            100 * tot["read"] / tot["scan"], 1
+        ) if tot["scan"] else 0,
+
+        "resp_rate": round(
+            100 * tot["response"] / tot["scan"], 1
+        ) if tot["scan"] else 0,
+
+        "verified_pct": round(
+            100 * verified / n_resp, 1
+        ) if n_resp else 0,
+
+        "changed_pct": round(
+            100 * changed / n_resp, 1
+        ) if n_resp else 0,
+
         "timeline": {
-            "hour": {"labels": [h.strftime("%H:00") for h in hours], "series": th},
-            "day": {"labels": [d.strftime("%d/%m") for d in days], "series": td},
+            "hour": {
+                "labels": [h.strftime("%H:00") for h in hours],
+                "series": th,
+            },
+            "day": {
+                "labels": [d.strftime("%d/%m") for d in days],
+                "series": td,
+            },
         },
-        "questions": questions, "recent": recent,
-        "demo_count": Event.query.filter_by(is_demo=True).count(),
+
+        "questions": questions,
+        "recent": recent,
+
+        "demo_count": Event.query.filter(
+            Event.is_demo.is_(True),
+            Event.variant.in_(active_slugs)
+        ).count(),
+
         "updated": now_local.strftime("%H:%M:%S"),
     }
+
 
 
 @app.route("/admin/api/stats")
