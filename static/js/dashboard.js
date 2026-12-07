@@ -43,6 +43,8 @@
     // KPI por estrategia
     s.variants.forEach(v => {
       const card = $(`.kpi[data-slug="${v.slug}"]`);
+      if (!card) return;
+    
       card.querySelector('[data-f=scan]').textContent = fmt(v.scan);
       card.querySelector('[data-f=read]').textContent = fmt(v.read);
       card.querySelector('[data-f=response]').textContent = fmt(v.response);
