@@ -7,9 +7,13 @@
     <h1>Panel de resultados <span class="crumb">/ Comparativo de estrategias</span></h1>
     <p class="muted">Eventos anónimos por estrategia · <span id="updated">actualizando…</span></p>
   </div>
-  <div class="toolbar">
+  
+<div class="toolbar">
     <button class="btn ghost" id="btn-refresh" type="button">{{ icon('refresh') }}Actualizar</button>
-  </div>
+    <button class="btn ghost" id="btn-seed" type="button">{{ icon('beaker') }}Cargar datos de demostración</button>
+    <button class="btn ghost danger" id="btn-clear" type="button" hidden>{{ icon('trash') }}Borrar demostración</button>
+</div>
+
 </header>
 
 <div class="banner" id="demo-banner" hidden>{{ icon('beaker') }}<span>Estás viendo <b>datos de demostración</b> (ficticios). Bórralos antes de colocar los códigos reales.</span></div>
