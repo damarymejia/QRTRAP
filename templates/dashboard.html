@@ -9,8 +9,6 @@
   </div>
   <div class="toolbar">
     <button class="btn ghost" id="btn-refresh" type="button">{{ icon('refresh') }}Actualizar</button>
-    <button class="btn ghost" id="btn-seed" type="button">{{ icon('beaker') }}Cargar datos de demostración</button>
-    <button class="btn ghost danger" id="btn-clear" type="button" hidden>{{ icon('trash') }}Borrar demostración</button>
   </div>
 </header>
 
@@ -84,7 +82,6 @@
   </article>
   {% endfor %}
 </section>
-<p class="foot muted tiny">Los resultados representan solo a quienes escanearon y respondieron; las respuestas son autodeclaradas. Presentarlos como observación acotada, no como conclusión definitiva.</p>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
