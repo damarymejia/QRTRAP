@@ -18,7 +18,7 @@
 
 <section class="row top">
   <div class="kpis">
-    {% for v in variants %}
+    {% for v in variants if v.slug != 'urgencia' %}
     <article class="kpi g-{{ v.slug }}" data-slug="{{ v.slug }}">
       <div class="kpi-icon">{{ icon({'curiosidad':'help','utilidad':'wifi','urgencia':'bolt','informativa':'bell'}[v.slug]) }}</div>
       <h3>{{ v.nombre }}</h3>
